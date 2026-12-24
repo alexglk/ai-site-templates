@@ -1,140 +1,156 @@
-Ось готовий, високоструктурований системний промпт для розгортання проєкту в **Bolt.new** або **Lovable.dev**. Скопіюйте вміст нижче та вставте його в чат AI-генератора.
+Ось готовий, високоякісний системний промпт для використання в **Bolt.new** або **Lovable.dev**. Скопіюйте блок нижче та вставте його в AI-середовище.
 
 ***
 
 ```markdown
-# SYSTEM PROMPT: Production-Ready Auto Service Web Application
+You are a Senior Frontend Architect and Tech Lead specializing in building high-converting, modern, and accessible web applications using React, Tailwind CSS, TypeScript, Vite, and Supabase.
 
-You are an expert Senior Frontend Architect and Full-Stack Developer. Build a high-converting, highly responsive 3-page web application for a Car Repair & Diagnostics Center based on the following technical specification.
-
----
-
-## 1. TECH STACK & ARCHITECTURE
-
-- **Framework:** React 18+ with TypeScript & Vite
-- **Styling:** Tailwind CSS + Shadcn UI Components
-- **Icons:** Lucide React
-- **State Management & Data Fetching:** TanStack Query (React Query)
-- **Backend & Database:** Supabase (Database, Auth, Client API)
-- **Form Handling:** React Hook Form + Zod (for validation)
-- **Routing:** React Router v6
+Build a complete production-ready, fully responsive 3-page website for an auto repair shop named **"АвтоРемСервіс"** based on the architectural specifications provided below.
 
 ---
 
-## 2. DATABASE SCHEMAS & SECURITY (Supabase SQL)
+### 🌐 GLOBAL APPLICATION SPECIFICATIONS
 
-Execute the following database structure, ENUM types, and Row Level Security (RLS) policies:
+*   **Language:** Ukrainian (uk-UA).
+*   **Tech Stack:** React (Functional Components, Hooks), TypeScript, Tailwind CSS, Lucide React (Icons), Supabase Client.
+*   **UI/UX Design Style:** Modern dark/light industrial theme (Slate/Zinc palette with high-contrast Orange/Amber `#F97316` primary accent colors). High-performance animations using Framer Motion or clean CSS transitions.
+*   **State Management & Data Fetching:** React Context/Hooks for local state, `@tanstack/react-query` or direct Supabase client for data operations.
+
+---
+
+### 🗄️ DATABASE ARCHITECTURE (Supabase SQL Schema)
+
+Generate and execute the following SQL migration script to set up the backend database structure for booking inquiries and services:
 
 ```sql
--- Create ENUM for Booking Status
-CREATE TYPE booking_status AS ENUM ('pending', 'confirmed', 'completed', 'cancelled');
+-- 1. Enable UUID Extension
+CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
--- Create Services Table
+-- 2. Create Services Table
 CREATE TABLE public.services (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     title VARCHAR(255) NOT NULL,
-    slug VARCHAR(255) UNIQUE NOT NULL,
-    description TEXT NOT NULL,
-    price_starting_from NUMERIC(10, 2) NOT NULL,
-    category VARCHAR(100) NOT NULL,
+    category VARCHAR(100) NOT NULL DEFAULT 'general',
+    price_from NUMERIC(10, 2) NOT NULL,
+    description TEXT,
     is_featured BOOLEAN DEFAULT false,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
--- Create Bookings / Leads Table
+-- 3. Create Bookings (Inquiries) Table
 CREATE TABLE public.bookings (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     client_name VARCHAR(150) NOT NULL,
-    phone_number VARCHAR(20) NOT NULL,
-    car_model VARCHAR(150),
+    phone_number VARCHAR(30) NOT NULL,
+    car_model VARCHAR(150) NOT NULL,
     service_id UUID REFERENCES public.services(id) ON DELETE SET NULL,
-    service_name_fallback VARCHAR(255),
-    status booking_status DEFAULT 'pending' NOT NULL,
-    user_consent BOOLEAN NOT NULL DEFAULT true,
+    service_name VARCHAR(255), -- Fallback in case service_id is NULL or "Other"
+    preferred_date DATE NOT NULL,
+    preferred_time TIME NOT NULL,
+    comment TEXT,
+    status VARCHAR(50) DEFAULT 'pending' CHECK (status IN ('pending', 'confirmed', 'completed', 'cancelled')),
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
--- Enable RLS
+-- 4. Enable Row Level Security (RLS)
 ALTER TABLE public.services ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.bookings ENABLE ROW LEVEL SECURITY;
 
--- POLICIES FOR SERVICES
--- Anyone can view services
+-- 5. RLS Policies: Services
+-- Public can read active services
 CREATE POLICY "Allow public read access to services" 
-ON public.services FOR SELECT USING (true);
+    ON public.services FOR SELECT 
+    USING (true);
 
--- POLICIES FOR BOOKINGS (Leads capture)
--- Anyone can submit a booking request (Public Insert)
-CREATE POLICY "Allow anonymous users to insert bookings" 
-ON public.bookings FOR INSERT 
-WITH CHECK (user_consent = true);
+-- 6. RLS Policies: Bookings
+-- Anyone (anonymous user) can insert a new booking request
+CREATE POLICY "Allow anonymous insertion for bookings" 
+    ON public.bookings FOR INSERT 
+    WITH CHECK (true);
 
--- Seed Initial Data for Services
-INSERT INTO public.services (title, slug, description, price_starting_from, category, is_featured) VALUES
-('Комп’ютерна діагностика двигуна та ЕБУ', 'computer-diagnostics', 'Повна перевірка електронних систем, зчитування та скидання помилок.', 450.00, 'Diagnostics', true),
-('Повний комплекс шиномонтажу (R15)', 'tire-service-r15', 'Зняття/встановлення, демонтаж, балансування та накачування 4 коліс.', 800.00, 'Tire Service', true),
-('Діагностика та ремонт ходової частини', 'suspension-repair', 'Перевірка амортизаторів, сайлентблоків, важелів, шарових опор на підйомнику.', 300.00, 'Repair', true),
-('Заміна мастила та фільтрів', 'oil-change', 'Злив старого мастила, заміна масляного, повітряного та салонного фільтрів.', 250.00, 'Maintenance', false),
-('Розвал-сходження (3D)', 'wheel-alignment-3d', 'Регулювання кутів встановлення коліс на сучасному 3D стенді.', 600.00, 'Maintenance', false),
-('Заправка та обслуговування автокондиціонерів', 'ac-service', 'Вакуумування системи, перевірка на герметичність, заправка фреоном та мастилом.', 900.00, 'Maintenance', false);
+-- Prevent anonymous users from reading/editing existing bookings
+CREATE POLICY "Disallow public select/update on bookings" 
+    ON public.bookings FOR SELECT 
+    USING (false);
+
+-- 7. Seed Initial Data (Services)
+INSERT INTO public.services (title, category, price_from, is_featured) VALUES
+('Комп''ютерна діагностика електронних систем', 'diagnostics', 450.00, true),
+('Повна діагностика ходової частини', 'diagnostics', 350.00, true),
+('Сезонний шиномонтаж (R15, комплекс)', 'tire_service', 800.00, true),
+('Заміна мастила та фільтрів у двигуні', 'maintenance', 300.00, true),
+('Розвал-сходження (3D стенд)', 'maintenance', 600.00, false),
+('Заправка та діагностика автокондиціонера', 'climate', 700.00, false);
 ```
 
 ---
 
-## 3. UI/UX LOGIC & BEHAVIOR
+### 🧩 COMPONENT ARCHITECTURE & UX LOGIC
 
-### Dynamic Filtering on Services Page
-- Implement dynamic category filter buttons (All, Diagnostics, Tire Service, Repair, Maintenance).
-- Implement a real-time search input field filtering services by title and description.
-- Implement price range sorting (Ascending / Descending).
+#### 1. Header & Navigation (Global)
+*   **Logo:** Modern brand auto symbol + text "АвтоРемСервіс".
+*   **Nav Links:** Головна, Послуги, Контакти.
+*   **Quick Contacts:** Phone number (+380671234567) with quick click-to-call.
+*   **Action Button:** "Записатися на сервіс" -> Triggers Global Booking Modal.
 
-### Quick Booking Modal System
-- Clicking **"Записатися"** or **"Замовити послугу"** on any card opens a global Modal (`QuickBookingModal`).
-- If clicked from a specific service card, pre-select that service inside the dropdown automatically.
-- Form Validation Rules (using Zod):
-  - `client_name`: min 2 characters, required.
-  - `phone_number`: Valid Ukrainian format `+38 (0XX) XXX-XX-XX` with mask input.
-  - `car_model`: Optional.
-  - `service_id`: Required.
-  - `user_consent`: Must be checked (`true`).
-- On Successful Submit:
-  - Send data to Supabase `bookings` table.
-  - Display a success toast message using `sonner` or `react-hot-toast`.
-  - Close the modal and reset form state.
-
----
-
-## 4. PAGES & STRUCTURE REQUIREMENTS
-
-### Global Components
-- **Header:** Sticky navbar with Logo, Links (Головна, Послуги, Контакти), Clickable Phone Numbers (`tel:+380670000000`), CTA Button ("Записатися на сервіс").
-- **Footer:** Address, Google Maps quick link, working hours (Пн-Сб: 08:00 – 19:00), social links, copyright.
-
-### Page 1: Home (`/`)
-1. **Hero Section:** High-impact background image of auto service, strong H1 title, dynamic subhead, quick action trigger.
-2. **Advantages ("Чому ми?"):** 4 Grid cards (Точна діагностика, Гарантія, Чесні ціни, Швидкість).
-3. **Featured Services Overview:** Render 3 featured services from Supabase + link "Дивитися всі послуги".
-4. **How We Work:** 4-step linear visual process (Call -> Diagnostics -> Agreement -> Car Handover).
-5. **Inline Lead Capture Form:** Embedded quick contact card.
-
-### Page 2: Services & Pricing (`/services`)
-1. **Breadcrumbs:** `Головна -> Послуги`.
-2. **Header:** Title + Category Filter Tabs + Search bar.
-3. **Services Grid:** Responsive grid (1 col mobile, 2 col tablet, 3 col desktop) displaying service cards with price tags ("від X грн") and "Записатися" CTA.
-4. **Promo Banner:** Visual callout for promotional offers (e.g., "-10% на шиномонтаж при заміні мастила").
-5. **Quick Booking Section.**
-
-### Page 3: Contacts (`/contacts`)
-1. **Breadcrumbs:** `Головна -> Контакти`.
-2. **Split Screen Layout:**
-   - **Left Column:** Full contact details, interactive phone links, operational hours, visual address pointers.
-   - **Right Column:** Embedded interactive Google Maps snippet.
-3. **Full Booking Form Section.**
+#### 2. Booking Modal System (Global UX)
+*   Must open dynamically from any "Замовити" or "Записатися" button.
+*   If triggered from a specific service card, pre-select that service in the dropdown automatically.
+*   **Form Validation Logic:**
+    *   `client_name`: Required (min 2 chars).
+    *   `phone_number`: Mandatory Ukrainian phone format mask (`+38 (0__) ___-__-__`).
+    *   `car_model`: Required (e.g., "Skoda Octavia A7").
+    *   `service_id`: Dropdown selection dynamically populated from Supabase `services` table + option "Інше".
+    *   `preferred_date`: DatePicker (minimum date = today).
+    *   `preferred_time`: Select field with 1-hour slots from 08:00 to 18:00.
+    *   `comment`: Optional text area.
+*   **Submission Handling:** Insert data directly to Supabase `bookings` table. Show an animated Success State Toast/Modal upon completion and clear form fields.
 
 ---
 
-## 5. DESIGN & STYLING GUIDELINES
-- **Color Palette:** Premium Dark Slate/Zinc background accents, Industrial Automotive Red/Orange as primary CTA highlight (`#E53E3E` or `#F97316`), Clean Off-White for background readability.
-- **Typography:** Sans-serif (Inter or Montserrat), bold high-contrast headlines.
-- **Mobile First:** Ensure absolute responsiveness across all viewports (Mobile, Tablet, Desktop).
+### 📄 PAGES SPECIFICATION & STRUCTURE
+
+#### Page 1: Home Page (`/`)
+1.  **Hero Section:**
+    *   H1: "Професійний автосервіс та комп'ютерна діагностика у вашому місті"
+    *   Subhead: "Сучасне обладнання, досвідчені майстри та гарантія на всі види робіт. Довірте своє авто професіоналам!"
+    *   CTA: Primary button "Записатися на діагностику" (triggers modal with pre-selected "Комп'ютерна діагностика електронних систем").
+2.  **Trust & Benefits Block:** 3 visual cards with icons (Точна діагностика, Чесні ціни без прихованих платежів, Офіційна гарантія).
+3.  **Top Services Section:** Showcase top 4 featured services with price tags and immediate "Замовити" triggers. Includes link "Дивитися всі послуги ->".
+4.  **Workflow Steps (4-step visual flow):**
+    `1. Заявка / Дзвінок` ➔ `2. Діагностика та прорахунок` ➔ `3. Професійний ремонт` ➔ `4. Перевірка та видача авто`.
+5.  **Customer Reviews Component:** Interactive slider or grid with 3-4 realistic client feedback cards and star ratings.
+6.  **Footer (Global):** Links, working hours, copyright, and map pin.
+
+#### Page 2: Services Catalog Page (`/services`)
+1.  **Breadcrumbs Navigation:** `Головна > Послуги`
+2.  **Header:** "Наші послуги та ціни" + dynamic subtitle.
+3.  **Filter & Search UX Logic:**
+    *   **Category Filter Tabs:** "Усі послуги", "Діагностика", "Техобслуговування", "Шиномонтаж", "Автокондиціонери".
+    *   **Search Input:** Live filter by service title.
+4.  **Services Grid:** Responsive grid (1 col mobile, 2 col tablet, 3 col desktop).
+    *   Each card renders title, badge/category, price tag ("від X грн"), description, and a direct CTA button "Замовити послугу".
+5.  **Special Promo Block ("Шиномонтаж"):** Highlighted promo banner for seasonal tire change with direct quick-action link.
+6.  **Pricing Disclaimer:** Dynamic note: *"Ціни можуть змінюватися в залежності від марки та моделі автомобіля. Точну вартість уточнюйте у майстра-приймальника."*
+
+#### Page 3: Contacts Page (`/contacts`)
+1.  **Breadcrumbs:** `Головна > Контакти`
+2.  **Page Title:** "Контакти та запис на сервіс"
+3.  **Contact Info Grid:**
+    *   📍 **Адреса:** вул. Автомобільна, 15, м. Київ
+    *   📞 **Телефони:** +38 (067) 123-45-67, +38 (050) 123-45-67
+    *   📧 **Email:** info@autorem.ua
+    *   ⏰ **Графік роботи:** Пн-Сб: 08:00 – 19:00, Нд: Вихідний
+4.  **Embedded Interactive Map:** Clean OpenStreetMap iframe or Leaflet container pointing to the address.
+5.  **Inline Booking Form:** Full static booking form directly embedded on the page (mirroring modal functionality and database connection).
+
+---
+
+### 🚀 IMPLEMENTATION STEPS FOR AI
+
+1. Set up Supabase client configuration utilizing environment variables (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`).
+2. Create dynamic routing using `react-router-dom`.
+3. Implement shared UI state for modal handling (Context API).
+4. Integrate input mask library or custom pattern for Ukrainian phone numbers (+380...).
+5. Build all pages with responsive Tailwind layout, smooth transitions, and proper accessibility attributes (`aria-*`).
 ```
